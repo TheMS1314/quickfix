@@ -1,0 +1,68 @@
+diff --git a/src/C++/FileStore.cpp b/src/C++/FileStore.cpp
+index 90cce65..6da46d5 100644
+--- a/src/C++/FileStore.cpp
++++ b/src/C++/FileStore.cpp
+@@ -226,10 +226,12 @@ EXCEPT ( IOException )
+ {
+   result.clear();
+   std::string msg;
+-  for ( int i = begin; i <= end; ++i )
++  // A resend range can start in a gap. Visit only stored sequence numbers.
++  NumToOffset::const_iterator it = m_offsets.lower_bound( begin );
++  for ( ; it != m_offsets.end() && it->first <= end; ++it )
+   {
+-    if ( get( i, msg ) )
+-      result.push_back( msg );
++    readMessage( it->second, msg );
++    result.push_back( msg );
+   }
+ }
+ 
+@@ -321,12 +323,9 @@ void FileStore::setSession()
+     throw IOException( "Unable to flush file " + m_sessionFileName );
+ }
+ 
+-bool FileStore::get( int msgSeqNum, std::string& msg ) const
++void FileStore::readMessage( const OffsetSize& offset, std::string& msg ) const
+ EXCEPT ( IOException )
+ {
+-  NumToOffset::const_iterator find = m_offsets.find( msgSeqNum );
+-  if ( find == m_offsets.end() ) return false;
+-  const OffsetSize& offset = find->second;
+   if ( fseek( m_msgFile, offset.first, SEEK_SET ) ) 
+     throw IOException( "Unable to seek in file " + m_msgFileName );
+   char* buffer = new char[ offset.second + 1 ];
+@@ -339,7 +338,6 @@ EXCEPT ( IOException )
+   buffer[ offset.second ] = 0;
+   msg = buffer;
+   delete [] buffer;
+-  return true;
+ }
+ 
+ } //namespace FIX
+diff --git a/src/C++/FileStore.h b/src/C++/FileStore.h
+index 868a819..e08c73d 100644
+--- a/src/C++/FileStore.h
++++ b/src/C++/FileStore.h
+@@ -113,7 +113,7 @@ private:
+   void setSeqNum();
+   void setSession();
+ 
+-  bool get( int, std::string& ) const EXCEPT ( IOException );
++  void readMessage( const OffsetSize&, std::string& ) const EXCEPT ( IOException );
+ 
+   MemoryStore m_cache;
+   NumToOffset m_offsets;
+diff --git a/src/C++/MessageStore.cpp b/src/C++/MessageStore.cpp
+index 7bd8286..8a67fad 100644
+--- a/src/C++/MessageStore.cpp
++++ b/src/C++/MessageStore.cpp
+@@ -49,7 +49,7 @@ void MemoryStore::get( int begin, int end,
+ EXCEPT ( IOException )
+ {
+   messages.clear();
+-  Messages::const_iterator find = m_messages.find( begin );
++  Messages::const_iterator find = m_messages.lower_bound( begin );
+   for ( ; find != m_messages.end() && find->first <= end; ++find )
+     messages.push_back( find->second );
+ }

@@ -1,0 +1,4 @@
+repo/src/C++/test/SessionTestCase.cpp:1222: error: Failure in resendAfterMissingBegin: Expected 2 but was 1
+repo/src/C++/test/MemoryStoreTestCase.cpp:60: error: Failure in sparseRangeMemoryStore: Expected 2 but was 0
+FAILURE: 2 out of 128 tests failed (2 failures).
+Test time: 22.82 seconds.
